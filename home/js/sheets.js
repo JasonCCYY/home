@@ -210,9 +210,9 @@ const SHEETS = {
 
   async loadOptions() {
     const load = async () => {
-      const rows = await this.read(this.IN_ID, this.IN.options, 'A2:C50');
-      return rows.filter(r=>r[0]).map(r=>({
-        io: r[0]||'', item: r[1]||'', note: r[2]||''
+      const rows = await this.read(this.IN_ID, this.IN.options, 'A2:C');
+      return rows.filter(r=>r[0]&&r[1]).map(r=>({
+        io: r[0].trim(), item: r[1].trim(), note: r[2]||''
       }));
     };
     return this.cached('options', load);

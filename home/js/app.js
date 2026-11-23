@@ -1968,11 +1968,20 @@ const APP = {
 
   _renderNoteChips(){
     const noteWrap=document.getElementById('data-note-chips');
-    const notes=this._dataOpts.filter(o=>o.io===this._dataIOSelected&&o.item===this._dataItemSelected&&o.note).map(o=>o.note);
-    if(notes.length){
-      noteWrap.innerHTML=notes.map(n=>`<button class="chip${n===this._dataNoteSelected?' on':''}" onclick="APP.selectDataNote('${n}')">${n}</button>`).join('');
-      noteWrap.style.display='flex';
-    }else{noteWrap.innerHTML='';noteWrap.style.display='none';}
+    const notes=new Set(this._dataOpts
+      .filter(o=>o.io===this._dataIOSelected&&o.item===this._dataItemSelected&&o.note)
+      .map(o=>o.note));
+    noteWrap.replaceChildren();
+    for(const note of notes){
+      const chip=document.createElement('button');
+      chip.type='button';
+      chip.className='chip';
+      chip.classList.toggle('on',note===this._dataNoteSelected);
+      chip.textContent=note;
+      chip.addEventListener('click',()=>this.selectDataNote(note));
+      noteWrap.appendChild(chip);
+    }
+    noteWrap.style.display=notes.size?'flex':'none';
   },
 
   selectDataNote(note){
