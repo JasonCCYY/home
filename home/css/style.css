@@ -325,3 +325,16 @@ html,body{height:100%;font-family:'Noto Sans TC',sans-serif;background:var(--bg)
 .modal-sheet .modal-title{
   padding-left:4px;
 }
+
+
+.analysis-note {
+  border: 0;
+  padding: 4px 0;
+  background: transparent;
+  color: var(--accent);
+  font: inherit;
+  font-weight: 700;
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+}

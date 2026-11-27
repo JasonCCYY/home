@@ -1099,11 +1099,14 @@ const APP = {
       const filtered=all.filter(r=>r.io==='Exp.'&&CATS.includes(r.item));
       const years=[...new Set(filtered.map(r=>this.getYear(r.date)).filter(y=>y&&y.length===4))].sort();
       const groups={};
+      const noteRows=[];
       filtered.forEach(r=>{
         const key=r.item, sub=r.note||'（無備註）', yr=this.getYear(r.date);
-        if(!groups[key]) groups[key]={};
-        if(!groups[key][sub]) groups[key][sub]={};
-        groups[key][sub][yr]=(groups[key][sub][yr]||0)+this.num(r.amount);
+        if(!groups[key]) groups[key]=new Map();
+        if(!groups[key].has(sub)) groups[key].set(sub,{totals:{},records:[]});
+        const {totals,records}=groups[key].get(sub);
+        totals[yr]=(totals[yr]||0)+this.num(r.amount);
+        records.push(r);
       });
       const NOTE_ORDER={
         '保險':['醫療, 南山','醫療, 富邦','醫責, 明台','汽車','房屋'],
@@ -1122,7 +1125,7 @@ const APP = {
         // Category section header
         html+=`<tr><td colspan="${years.length+1}" style="background:#e4ecf4!important;font-weight:700;font-size:.92rem;color:var(--txt);padding:9px 12px">${cat}</td></tr>`;
         const orderArr=NOTE_ORDER[cat]||[];
-        let entries=Object.entries(groups[cat]);
+        const entries=[...groups[cat]];
         entries.sort(([a],[b])=>{
           const ia=orderArr.findIndex(o=>a.includes(o)||o.includes(a));
           const ib=orderArr.findIndex(o=>b.includes(o)||o.includes(b));
@@ -1130,8 +1133,8 @@ const APP = {
           if(ra!==rb) return ra-rb;
           return a.localeCompare(b,'zh');
         });
-        entries.forEach(([note,yrMap])=>{
-          html+=`<tr><td>${note}</td>`;
+        entries.forEach(([note,{totals:yrMap,records}])=>{
+          html+=this._analysisNoteCell(noteRows,note,cat,records);
           years.forEach(y=>{
             const v=yrMap[y]||0;catTotals[y]=(catTotals[y]||0)+v;
             html+=`<td>${v?'$'+v.toLocaleString():'-'}</td>`;
@@ -1143,7 +1146,7 @@ const APP = {
         html+=`</tr>`;
       });
       html+=`</tbody></table></div>`;
-      el.innerHTML=html;
+      this._renderAnalysisNotes(el,html,noteRows);
     }catch(e){el.innerHTML=this.err(e);}
   },
 
@@ -1487,17 +1490,20 @@ const APP = {
       years.forEach(y=>html+=`<th style="min-width:82px">${y}</th>`);
       html+=`</tr></thead><tbody>`;
 
+      const noteRows=[];
       GROUPS.forEach(grp=>{
         const recs=all.filter(grp.filter);
         if(!recs.length) return;
 
         // Group by note
-        const noteMap={};
+        const noteMap=new Map();
         recs.forEach(r=>{
           const key=grp.noteKey(r);
           const yr=this.getYear(r.date);
-          if(!noteMap[key]) noteMap[key]={};
-          noteMap[key][yr]=(noteMap[key][yr]||0)+this.num(r.amount);
+          if(!noteMap.has(key)) noteMap.set(key,{totals:{},records:[]});
+          const {totals,records}=noteMap.get(key);
+          totals[yr]=(totals[yr]||0)+this.num(r.amount);
+          records.push(r);
         });
         const grpTotals={};
         years.forEach(y=>grpTotals[y]=0);
@@ -1506,14 +1512,14 @@ const APP = {
         html+=`<tr><td colspan="${years.length+1}" style="background:#e4ecf4!important;font-weight:700;font-size:.92rem;color:#1a4070;padding:9px 12px">${grp.label}</td></tr>`;
 
         // Sort notes by total desc
-        const noteEntries=Object.entries(noteMap).sort(([,a],[,b])=>{
+        const noteEntries=[...noteMap].sort(([,{totals:a}],[,{totals:b}])=>{
           const ta=Object.values(a).reduce((s,v)=>s+v,0);
           const tb=Object.values(b).reduce((s,v)=>s+v,0);
           return tb-ta;
         });
 
-        noteEntries.forEach(([note,yrMap])=>{
-          html+=`<tr><td>${note}</td>`;
+        noteEntries.forEach(([note,{totals:yrMap,records}])=>{
+          html+=this._analysisNoteCell(noteRows,note,grp.label,records);
           years.forEach(y=>{
             const v=yrMap[y]||0;
             grpTotals[y]=(grpTotals[y]||0)+v;
@@ -1533,16 +1539,44 @@ const APP = {
       });
 
       html+=`</tbody></table></div>`;
-      el.innerHTML=html;
+      this._renderAnalysisNotes(el,html,noteRows);
     }catch(e){el.innerHTML=this.err(e);}
   },
 
   // ════════════════════════════════════════
   // 🔍 SEARCH
   // ════════════════════════════════════════
-  openSearch(){
+  _escapeHtml(value){
+    return String(value??'').replace(/[&<>]/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[char]);
+  },
+  _analysisNoteCell(rows,note,group,records){
+    const index=rows.push({note,group,records})-1;
+    return `<tr><td><button type="button" class="analysis-note" data-note-index="${index}">${this._escapeHtml(note)}</button></td>`;
+  },
+  _renderAnalysisNotes(el,html,rows){
+    el.innerHTML=html;
+    el.querySelectorAll('[data-note-index]').forEach(button=>{
+      const {note,group,records}=rows[Number(button.dataset.noteIndex)];
+      button.onclick=()=>this.openAnalysisNote(note,group,records);
+    });
+  },
+  openAnalysisNote(note,group,records){
+    this._searchRequest=(this._searchRequest||0)+1;
+    document.getElementById('search-controls').hidden=true;
+    const heading=document.getElementById('analysis-note-heading');
+    heading.hidden=false;
+    document.getElementById('analysis-note-title').textContent=`${group} · ${note}`;
+    const hits=[...records].sort((a,b)=>this._toDateInput(b.date).localeCompare(this._toDateInput(a.date)));
+    this._renderSearchResults(hits,[]);
     document.getElementById('modal-search').classList.add('open');
-    setTimeout(()=>document.getElementById('search-input').focus(),100);
+  },
+  openSearch(){
+    this._searchRequest=(this._searchRequest||0)+1;
+    document.getElementById('search-controls').hidden=false;
+    document.getElementById('analysis-note-heading').hidden=true;
+    document.getElementById('modal-search').classList.add('open');
+    const request=this._searchRequest;
+    setTimeout(()=>{if(request===this._searchRequest) document.getElementById('search-input').focus();},100);
     document.getElementById('search-results').innerHTML='<div class="load-msg" style="color:#8fa3b8">輸入關鍵字或選擇條件</div>';
     document.getElementById('search-input').value='';
     document.getElementById('search-date-from').value='';
@@ -1551,6 +1585,7 @@ const APP = {
     document.querySelectorAll('#search-io-chips .chip').forEach(c=>c.classList.toggle('on',c.dataset.io===''));
   },
   closeSearch(){
+    this._searchRequest=(this._searchRequest||0)+1;
     document.getElementById('modal-search').classList.remove('open');
   },
   _setSearchIo(btn,io){
@@ -1560,6 +1595,7 @@ const APP = {
     this.doSearch(document.getElementById('search-input').value);
   },
   async doSearch(q){
+    const request=this._searchRequest=(this._searchRequest||0)+1;
     const el=document.getElementById('search-results');
     q=q.trim();
     const fromVal=document.getElementById('search-date-from').value;
@@ -1599,55 +1635,62 @@ const APP = {
         }).sort((a,b)=>this._toDateInput(b.date).localeCompare(this._toDateInput(a.date))).slice(0,20);
       }
 
-      if(!hits.length&&!oilHits.length){
-        el.innerHTML='<div class="load-msg">找不到符合條件的記錄</div>';
-        return;
-      }
+      if(request===this._searchRequest) this._renderSearchResults(hits,oilHits);
+    }catch(e){
+      if(request===this._searchRequest) el.innerHTML='<div class="load-msg">搜尋失敗</div>';
+    }
+  },
+  _renderSearchResults(hits,oilHits){
+    const el=document.getElementById('search-results');
+    el.scrollTop=0;
+    if(!hits.length&&!oilHits.length){
+      el.innerHTML='<div class="load-msg">找不到符合條件的記錄</div>';
+      return;
+    }
 
-      // Store hits for click-through detail
-      this._storeNS='s_'; this._clearStore();
+    // Store hits for click-through detail
+    this._storeNS='s_'; this._clearStore();
 
-      let html='';
-      if(hits.length){
-        const total=hits.reduce((s,r)=>{
-          const v=parseFloat(String(r.amount).replace(/,/g,''))||0;
-          return s+(r.io==='Inc.'?v:-v);
-        },0);
-        const totalStr=(total>=0?'+':'')+this.fmt(Math.abs(total).toFixed(0))+(total>=0?' 收入':' 支出');
-        html+=`<div class="section-hdr">收支記錄（${hits.length}筆）<span style="font-weight:500;color:${total>=0?'#0ea572':'#dc2626'}">${totalStr}</span></div>`;
-        hits.forEach(r=>{
-          const isInc=r.io==='Inc.';
-          const idx=this._storeRow(r);
-          html+=`<div class="list-row" data-key="${idx}" data-action="dataDetail">
-            <div class="row-main">
-              <div class="row-title">${r.item||''}${r.note?' <span style="color:#8fa3b8;font-size:.82rem">· '+r.note+'</span>':''}</div>
-              <div class="row-sub">${r.date} · ${r.io}</div>
-            </div>
-            <div class="row-right">
-              <div class="row-amount ${isInc?'inc':'exp'}">${isInc?'+':'-'}$${this.fmt(r.amount)}</div>
-            </div>
-            <div class="row-arrow">›</div>
-          </div>`;
-        });
-      }
-      if(oilHits.length){
-        html+=`<div class="section-hdr">加油記錄（${oilHits.length}筆）</div>`;
-        oilHits.forEach(r=>{
-          const idx=this._storeRow(r);
-          html+=`<div class="list-row" data-key="${idx}" data-action="oilDetail">
-            <div class="row-main">
-              <div class="row-title">加油 · ${r.plan||''}</div>
-              <div class="row-sub">${r.date} · ${r.liters||'-'}L · ${r.km||'-'}km</div>
-            </div>
-            <div class="row-right">
-              <div class="row-amount exp">$${this.fmt(r.actual)}</div>
-            </div>
-            <div class="row-arrow">›</div>
-          </div>`;
-        });
-      }
-      el.innerHTML=html;
-    }catch(e){el.innerHTML='<div class="load-msg">搜尋失敗</div>';}
+    let html='';
+    if(hits.length){
+      const total=hits.reduce((s,r)=>{
+        const v=parseFloat(String(r.amount).replace(/,/g,''))||0;
+        return s+(r.io==='Inc.'?v:-v);
+      },0);
+      const totalStr=(total>=0?'+':'')+this.fmt(Math.abs(total).toFixed(0))+(total>=0?' 收入':' 支出');
+      html+=`<div class="section-hdr">收支記錄（${hits.length}筆）<span style="font-weight:500;color:${total>=0?'#0ea572':'#dc2626'}">${totalStr}</span></div>`;
+      hits.forEach(r=>{
+        const isInc=r.io==='Inc.';
+        const idx=this._storeRow(r);
+        html+=`<div class="list-row" data-key="${idx}" data-action="dataDetail">
+          <div class="row-main">
+            <div class="row-title">${this._escapeHtml(r.item)}${r.note?` <span style="color:#8fa3b8;font-size:.82rem">· ${this._escapeHtml(r.note)}</span>`:''}</div>
+            <div class="row-sub">${this._escapeHtml(r.date)} · ${this._escapeHtml(r.io)}</div>
+          </div>
+          <div class="row-right">
+            <div class="row-amount ${isInc?'inc':'exp'}">${isInc?'+':'-'}$${this.fmt(r.amount)}</div>
+          </div>
+          <div class="row-arrow">›</div>
+        </div>`;
+      });
+    }
+    if(oilHits.length){
+      html+=`<div class="section-hdr">加油記錄（${oilHits.length}筆）</div>`;
+      oilHits.forEach(r=>{
+        const idx=this._storeRow(r);
+        html+=`<div class="list-row" data-key="${idx}" data-action="oilDetail">
+          <div class="row-main">
+            <div class="row-title">加油 · ${r.plan||''}</div>
+            <div class="row-sub">${r.date} · ${r.liters||'-'}L · ${r.km||'-'}km</div>
+          </div>
+          <div class="row-right">
+            <div class="row-amount exp">$${this.fmt(r.actual)}</div>
+          </div>
+          <div class="row-arrow">›</div>
+        </div>`;
+      });
+    }
+    el.innerHTML=html;
   },
 
 
@@ -2054,11 +2097,11 @@ const APP = {
     const isInc=r.io==='Inc.';
     const amtColor=isInc?'#0ea572':'#dc2626';
     document.getElementById('data-detail-content').innerHTML=[
-      ['日期',r.date],
+      ['日期',this._escapeHtml(r.date)],
       ['收支',`<span style="color:${amtColor};font-weight:700">${isInc?'收入 Inc.':'支出 Exp.'}</span>`],
-      ['項目',r.item],
+      ['項目',this._escapeHtml(r.item)],
       ['金額',`<span style="color:${amtColor};font-weight:700;font-size:1.2rem">${isInc?'+':'-'}${this.fmtM(r.amount)}</span>`],
-      ['備註',r.note||'-'],
+      ['備註',this._escapeHtml(r.note||'-')],
       ['計入總額',r.counted==='TRUE'?'是':'否'],
     ].map(([k,v])=>`<div class="detail-field"><span class="detail-key">${k}</span><span class="detail-val">${v}</span></div>`).join('');
     document.getElementById('data-detail-edit-btn').onclick=()=>{this._detailFromSearch=false;this.closeModal('modal-data-detail');this._openDataModal(r);};
