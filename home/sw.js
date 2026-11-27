@@ -1,4 +1,4 @@
-const VER = 'home-v18';
+const VER = 'home-v19';
 const CACHE = [
   '/',
   '/home/index.html',

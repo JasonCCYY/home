@@ -1511,8 +1511,8 @@ const APP = {
         // Section header
         html+=`<tr><td colspan="${years.length+1}" style="background:#e4ecf4!important;font-weight:700;font-size:.92rem;color:#1a4070;padding:9px 12px">${grp.label}</td></tr>`;
 
-        // Sort notes by total desc
-        const noteEntries=[...noteMap].sort(([,{totals:a}],[,{totals:b}])=>{
+        const noteEntries=[...noteMap].sort(([noteA,{totals:a}],[noteB,{totals:b}])=>{
+          if(grp.label==='利息') return this._compareInterestNotes(noteA,noteB);
           const ta=Object.values(a).reduce((s,v)=>s+v,0);
           const tb=Object.values(b).reduce((s,v)=>s+v,0);
           return tb-ta;
@@ -1546,6 +1546,15 @@ const APP = {
   // ════════════════════════════════════════
   // 🔍 SEARCH
   // ════════════════════════════════════════
+  _compareInterestNotes(a,b){
+    const priority=['存款','台積電','50','891','878'];
+    const rank=note=>{
+      const index=priority.indexOf(note.trim().replace(/^0+(?=\d)/,''));
+      if(index!==-1) return index;
+      return priority.length+Number(/^\d/.test(note.trim()));
+    };
+    return rank(a)-rank(b)||a.localeCompare(b,'zh-Hant',{numeric:true});
+  },
   _escapeHtml(value){
     return String(value??'').replace(/[&<>]/g,char=>({'&':'&amp;','<':'&lt;','>':'&gt;'})[char]);
   },
@@ -1567,7 +1576,27 @@ const APP = {
     heading.hidden=false;
     document.getElementById('analysis-note-title').textContent=`${group} · ${note}`;
     const hits=[...records].sort((a,b)=>this._toDateInput(b.date).localeCompare(this._toDateInput(a.date)));
-    this._renderSearchResults(hits,[]);
+    const yearChips=document.getElementById('analysis-note-years');
+    const yearOf=record=>this._toDateInput(record.date).slice(0,4);
+    const years=[...new Set(hits.map(yearOf).filter(year=>/^\d{4}$/.test(year)))].sort().reverse();
+    yearChips.replaceChildren();
+    for(const year of ['',...years]){
+      const button=document.createElement('button');
+      button.type='button';
+      button.className='chip';
+      button.textContent=year||'全部年份';
+      button.dataset.year=year;
+      button.onclick=()=>{
+        for(const chip of yearChips.children){
+          const active=chip.dataset.year===year;
+          chip.classList.toggle('on',active);
+          chip.setAttribute('aria-pressed',String(active));
+        }
+        this._renderSearchResults(year?hits.filter(record=>yearOf(record)===year):hits,[]);
+      };
+      yearChips.appendChild(button);
+    }
+    yearChips.firstElementChild.onclick();
     document.getElementById('modal-search').classList.add('open');
   },
   openSearch(){
