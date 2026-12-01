@@ -960,14 +960,14 @@ const APP = {
         html+=`</tbody></table>`;
       }
 
-      // 月Inc. table — 月份→工作→總和→中正→右昌→立暘→自費→利息→股票→其他
+      // 月Inc. table — 月份→工作→總和→中正→右昌→立暘→自費→利息→其他
       if(monthInc.length){
         const hdr=monthInc[0]||[];
         // Find column indices from header
         const ci=name=>hdr.findIndex(h=>(h||'').trim()===name);
         const iMonth=ci('月份')>=0?ci('月份'):0;
         const iZZ=ci('中正'), iYC=ci('右昌'), iLY=ci('立暘'), iZF=ci('自費');
-        const iLX=ci('利息'), iGP=ci('股票'), iOth=ci('其他');
+        const iLX=ci('利息'), iOth=ci('其他');
         const iTotal=ci('總和'), iWork=ci('工作');
 
         html+=`<table class="frozen-1-table" style="width:100%"><thead><tr>
@@ -979,7 +979,6 @@ const APP = {
           <th style="min-width:72px">立暘</th>
           <th style="min-width:72px">自費</th>
           <th style="min-width:64px">利息</th>
-          <th style="min-width:64px">股票（不計入總和）</th>
           <th style="min-width:64px">其他</th>
         </tr></thead><tbody>`;
 
@@ -1009,7 +1008,7 @@ const APP = {
           const yrRows=incYearMap[yr];
           html+=`<tr class="yr-group-hdr">
             <td><strong>${yr}</strong></td>
-            <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+            <td colspan="8"></td>
           </tr>`;
           yrRows.forEach(r=>{
             const g2=idx=>idx>=0?(String(r[idx]||'').replace(/\s/g,'')||'-'):'-';
@@ -1018,7 +1017,7 @@ const APP = {
               <td style="padding-left:24px;color:var(--txt2)">${mo}月</td>
               <td>${g2(iWork)}</td><td>${g2(iTotal)}</td>
               <td>${g2(iZZ)}</td><td>${g2(iYC)}</td><td>${g2(iLY)}</td><td>${g2(iZF)}</td>
-              <td>${g2(iLX)}</td><td>${g2(iGP)}</td><td>${g2(iOth)}</td>
+              <td>${g2(iLX)}</td><td>${g2(iOth)}</td>
             </tr>`;
           });
         });
@@ -1309,7 +1308,7 @@ const APP = {
           return;
         }
         const label=String(r[0]||'').trim();
-        const totalLabel=label.replace('（不含股票交易）','');
+        const totalLabel=label.replace(/\s*[（(]不含股票(?:交易)?[）)]$/,'');
         const isGreen=['結餘','工作','總收入'].includes(totalLabel);
         const isRed=totalLabel==='總支出';
         const isBold=isGreen||isRed;

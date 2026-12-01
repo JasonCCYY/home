@@ -54,7 +54,7 @@ const SHEETS = {
   },
   // ── Migration: clear old caches with wrong ranges ──
   _migrate() {
-    const VER = 'v5';
+    const VER = 'v6';
     if (localStorage.getItem('home__ver') !== VER) {
       ['monthInc','monthExp','year','data'].forEach(k => this.clearCache(k));
       localStorage.setItem('home__ver', VER);
@@ -220,7 +220,7 @@ const SHEETS = {
 
   async loadMonthInc() {
     const load = async () => {
-      const rows = await this.read(this.IN_ID, this.IN.monthInc, 'A1:J50');
+      const rows = await this.read(this.IN_ID, this.IN.monthInc, 'A1:I50');
       return rows;
     };
     return this.cached('monthInc', load);
@@ -246,7 +246,7 @@ const SHEETS = {
 
   async loadYear() {
     const load = async () => {
-      const rows = await this.read(this.IN_ID, this.IN.year, 'A1:C31');
+      const rows = await this.read(this.IN_ID, this.IN.year, 'A1:C');
       return rows;
     };
     return this.cached('year', load);
