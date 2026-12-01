@@ -246,7 +246,7 @@ const SHEETS = {
 
   async loadYear() {
     const load = async () => {
-      const rows = await this.read(this.IN_ID, this.IN.year, 'A1:C30');
+      const rows = await this.read(this.IN_ID, this.IN.year, 'A1:C31');
       return rows;
     };
     return this.cached('year', load);

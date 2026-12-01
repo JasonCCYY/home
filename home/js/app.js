@@ -898,9 +898,10 @@ const APP = {
     const inc=recs.filter(r=>r.io==='Inc.'&&r.counted==='TRUE').sort(sortFn);
     const exp=recs.filter(r=>r.io==='Exp.'&&r.counted==='TRUE');
     const expAll=recs.filter(r=>r.io==='Exp.').sort(sortFn);
-    const incT=inc.reduce((s,r)=>s+this.num(r.amount),0);
-    const expT=exp.reduce((s,r)=>s+this.num(r.amount),0);
+    const incT=inc.filter(r=>r.item!=='股票交易').reduce((s,r)=>s+this.num(r.amount),0);
+    const expT=exp.filter(r=>r.item!=='股票交易').reduce((s,r)=>s+this.num(r.amount),0);
     const bal=incT-expT;
+    const annualBadge=r=>r.item==='股票交易'?'<span class="badge-credit">不計入月總額</span>':'';
     let html=`<div class="stat-cards">
       <div class="stat-card"><div class="stat-label">收入</div><div class="stat-val inc">$${incT.toLocaleString()}</div></div>
       <div class="stat-card"><div class="stat-label">支出</div><div class="stat-val exp">$${expT.toLocaleString()}</div></div>
@@ -913,7 +914,7 @@ const APP = {
         const d=String(r.date).split('/');
         const dm=d.length>=3?`${d[1].padStart(2,'0')}/${d[2].padStart(2,'0')}`:r.date;
         html+=`<div class="list-row" data-key="${idx}" data-action="dataDetail">
-          <div class="row-main"><div class="row-title">${r.item}</div>${r.note?`<div class="row-sub">${r.note}</div>`:''}</div>
+          <div class="row-main"><div class="row-title">${r.item}${annualBadge(r)}</div>${r.note?`<div class="row-sub">${r.note}</div>`:''}</div>
           <div class="row-right"><div class="row-amount inc">$${this.fmt(r.amount)}</div><div class="row-date">${dm}</div></div>
           <div class="row-arrow">›</div>
         </div>`;
@@ -927,7 +928,7 @@ const APP = {
         const dm=d.length>=3?`${d[1].padStart(2,'0')}/${d[2].padStart(2,'0')}`:r.date;
         const creditBadge=r.counted==='FALSE'?`<span class="badge-credit">已刷卡</span>`:'';
         html+=`<div class="list-row" data-key="${idx}" data-action="dataDetail">
-          <div class="row-main"><div class="row-title">${r.note?`${r.item} · ${r.note}`:r.item}${creditBadge}</div></div>
+          <div class="row-main"><div class="row-title">${r.note?`${r.item} · ${r.note}`:r.item}${creditBadge}${annualBadge(r)}</div></div>
           <div class="row-right"><div class="row-amount exp">$${this.fmt(r.amount)}</div><div class="row-date">${dm}</div></div>
           <div class="row-arrow">›</div>
         </div>`;
@@ -978,7 +979,7 @@ const APP = {
           <th style="min-width:72px">立暘</th>
           <th style="min-width:72px">自費</th>
           <th style="min-width:64px">利息</th>
-          <th style="min-width:64px">股票</th>
+          <th style="min-width:64px">股票（不計入總和）</th>
           <th style="min-width:64px">其他</th>
         </tr></thead><tbody>`;
 
@@ -1265,7 +1266,7 @@ const APP = {
         const yrExp=rows.reduce((s,r)=>s+this._parseAmt(r.exp),0);
         const balNeg=yrBal<0;
         html+=`<tr class="yr-group-hdr">
-          <td><strong>${yr}</strong></td>
+          <td><strong>${yr} 月報合計</strong></td>
           <td style="color:${balNeg?'var(--red)':'var(--green)'};font-weight:700">${balNeg?'-':''}\$${Math.abs(yrBal).toLocaleString()}</td>
           <td style="color:var(--green)">\$${yrInc.toLocaleString()}</td>
           <td style="color:var(--red)">\$${yrExp.toLocaleString()}</td>
@@ -1308,9 +1309,10 @@ const APP = {
           return;
         }
         const label=String(r[0]||'').trim();
-        const isBold=['結餘','工作','總收入','總支出'].includes(label);
-        const isGreen=['結餘','工作','總收入'].includes(label);
-        const isRed=['總支出'].includes(label);
+        const totalLabel=label.replace('（不含股票交易）','');
+        const isGreen=['結餘','工作','總收入'].includes(totalLabel);
+        const isRed=totalLabel==='總支出';
+        const isBold=isGreen||isRed;
         html+=`<tr${isBold?' class="total-row"':''}>`;
         html+=`<td style="min-width:76px${isBold?';font-weight:700':''}${isGreen?';color:var(--accent)':''}">${label}</td>`;
         years.forEach((_,i)=>{
@@ -1319,7 +1321,7 @@ const APP = {
           let col='var(--txt2)';
           if(isGreen) col=n&&n<0?'var(--red)':'var(--green)';
           if(isRed) col='var(--red)';
-          if(label==='結餘') col=n&&n<0?'var(--red)':'var(--green)';
+          if(totalLabel==='結餘') col=n&&n<0?'var(--red)':'var(--green)';
           html+=`<td style="color:${col}${isBold?';font-weight:700':''}">${raw||'-'}</td>`;
         });
         html+=`</tr>`;
@@ -1465,8 +1467,7 @@ const APP = {
 
       // Groups:
       // 利息 (Inc. 項目=利息)
-      // 股票交易收入 (Inc. 項目=股票)
-      // 股票交易支出 (Exp. 項目=其他 備註含股票交易 OR 項目=信用卡 備註含股票)
+      // 股票交易收入與支出皆依項目辨識
       const GROUPS=[
         {
           label:'利息',
@@ -1480,7 +1481,7 @@ const APP = {
         },
         {
           label:'交易支出',
-          filter:r=>r.io==='Exp.'&&((r.item==='其他'&&String(r.note||'').includes('股票'))||(r.item==='信用卡'&&String(r.note||'').includes('股票'))||(r.item==='股票交易')),
+          filter:r=>r.io==='Exp.'&&r.item==='股票交易',
           noteKey:r=>r.note||'股票交易',
         },
       ];
