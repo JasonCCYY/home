@@ -1,4 +1,4 @@
-const VER = 'home-v22';
+const VER = 'home-v23';
 const CACHE = [
   '/',
   '/home/index.html',
@@ -16,7 +16,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== VER).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k.startsWith('home-v') && k !== VER).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });

@@ -80,6 +80,45 @@ const APP = {
     setTimeout(()=>this.refresh(),3000);
   },
 
+  async refreshPage(button){
+    button.disabled=true;
+    try{
+      const worker=navigator.serviceWorker;
+      if(worker?.controller){
+        const pageWorker=this._pageWorker??=worker.controller;
+        const updated=await new Promise(resolve=>{
+          const finish=changed=>{
+            clearTimeout(timeout);
+            worker.removeEventListener('controllerchange',onChange);
+            resolve(changed);
+          };
+          const hasNewController=()=>Boolean(worker.controller&&worker.controller!==pageWorker);
+          const onChange=()=>{if(hasNewController()) finish(true);};
+          const timeout=setTimeout(()=>finish(hasNewController()),5000);
+          worker.addEventListener('controllerchange',onChange);
+          if(hasNewController()){
+            finish(true);
+            return;
+          }
+          worker.getRegistration().then(async registration=>{
+            await registration?.update();
+            if(hasNewController()||!registration||
+              (!registration.installing&&!registration.waiting&&registration.active===pageWorker)){
+              finish(hasNewController());
+            }
+          }).catch(()=>finish(hasNewController()));
+        });
+        if(updated){
+          window.location.reload();
+          return;
+        }
+      }
+      this.refresh();
+    }finally{
+      button.disabled=false;
+    }
+  },
+
   refresh(){
     // 只清除當前 Tab 的快取，保留其他 Tab 已預載的資料
     if (this.tab === 'car') {
@@ -2151,6 +2190,7 @@ const APP = {
 };
 
 // callback 路徑由 index.html 處理，不執行 APP.init()
+APP._pageWorker=navigator.serviceWorker?.controller;
 window.addEventListener('DOMContentLoaded', () => {
   if (window.location.pathname !== '/auth/callback') APP.init();
 });
