@@ -53,6 +53,12 @@ const APP = {
     this.bindOvBottomSwipe();
     this.bindCarBottomSwipe();
     this.bindRowClicks();
+    this._reportMonth=this._currentReportMonth();
+    document.addEventListener('visibilitychange',()=>{
+      if(document.visibilityState==='visible'&&AUTH.ok&&this._refreshReportPeriod()&&this.tab==='overview'){
+        this._loadOvSub(this.subOv);
+      }
+    });
     document.getElementById('fab').addEventListener('click',()=>this.fabClick());
     document.getElementById('loading').style.display='none';
     if(!AUTH.ok){
@@ -426,7 +432,10 @@ const APP = {
     this.subOv=sub;
     document.querySelectorAll('#sub-ov .sub-tab').forEach(b=>b.classList.toggle('active',b.dataset.sub===sub));
     this._showSubPage(this.OV_PAGES,sub);
-    if(load && !this._loaded['ov_'+sub]) this._loadOvSub(sub);
+    if(load){
+      this._refreshReportPeriod();
+      if(!this._loaded['ov_'+sub]) this._loadOvSub(sub);
+    }
   },
 
   // ── Row click delegation (works reliably on iOS) ──
@@ -1022,7 +1031,7 @@ const APP = {
         </tr></thead><tbody>`;
 
         // Filter future months (month > today)
-        const todayStr=new Date().toISOString().slice(0,7).replace('-','/');
+        const todayStr=this._currentReportMonth();
         // sort newest first, then year-group
         const incRows=monthInc.slice(1).filter(r=>r[0]&&r[0].trim()<=todayStr)
           .sort((a,b)=>b[0].localeCompare(a[0]));
@@ -1074,7 +1083,7 @@ const APP = {
       const rows=await SHEETS.loadMonthExp();
       if(!rows.length){el.innerHTML=this.empty();return;}
       const hdr=rows[0]||[];
-      const todayStr=new Date().toISOString().slice(0,7).replace('-','/');
+      const todayStr=this._currentReportMonth();
       // Filter future months, sort newest first
       const dataRows=rows.slice(1)
         .filter(r=>r[0]&&r[0].trim()&&r[0].trim()<=todayStr)
@@ -1261,6 +1270,25 @@ const APP = {
   // 📊 OVERVIEW
   // ════════════════════════════════════════
 
+  _currentReportMonth(){
+    return new Date(Date.now()+8*60*60*1000).toISOString().slice(0,7).replace('-','/');
+  },
+
+  _refreshReportPeriod(){
+    const current=this._currentReportMonth();
+    const previous=this._reportMonth;
+    this._reportMonth=current;
+    if(!previous||previous===current) return false;
+
+    const caches={estInc:'monthInc',monthExp:'monthExp',balance:'balance',lineChart:'lineChart'};
+    if(previous.slice(0,4)!==current.slice(0,4)) caches.annualSum='year';
+    Object.entries(caches).forEach(([sub,key])=>{
+      SHEETS.clearCache(key);
+      this._loaded['ov_'+sub]=false;
+    });
+    return true;
+  },
+
   _loadOvSub(sub){
     const fn={estInc:()=>this.loadEstInc(),monthExp:()=>this.loadMonthExp(),balance:()=>this.loadBalance(),annualSum:()=>this.loadAnnualSum(),lineChart:()=>this.loadLineChart()};
     fn[sub]?.();
@@ -1335,10 +1363,11 @@ const APP = {
       if(!rows.length){el.innerHTML=this.empty();return;}
       // rows[0] = ['', '2025', '2026', ...]  header
       const hdr=rows[0]||[];
-      const years=hdr.slice(1).filter(y=>y&&String(y).trim());
+      const years=hdr.map((value,index)=>({year:String(value??'').trim(),index}))
+        .filter(({year,index})=>index>0&&/^\d{4}$/.test(year));
       let html=`<div style="padding-bottom:80px"><table class="frozen-1-table" style="width:100%"><thead><tr>
         <th style="min-width:80px">項目</th>`;
-      years.forEach(y=>html+=`<th style="min-width:96px;text-align:right">${String(y).trim()}</th>`);
+      years.forEach(({year})=>html+=`<th style="min-width:96px;text-align:right">${year}</th>`);
       html+=`</tr></thead><tbody>`;
       rows.slice(1).forEach(r=>{
         if(!r||!r.some(c=>c)) {
@@ -1353,8 +1382,8 @@ const APP = {
         const isBold=isGreen||isRed;
         html+=`<tr${isBold?' class="total-row"':''}>`;
         html+=`<td style="min-width:76px${isBold?';font-weight:700':''}${isGreen?';color:var(--accent)':''}">${label}</td>`;
-        years.forEach((_,i)=>{
-          const raw=String(r[i+1]||'').replace(/\s/g,'');
+        years.forEach(({index})=>{
+          const raw=String(r[index]??'').replace(/\s/g,'');
           const n=raw?this._parseAmt(raw):null;
           let col='var(--txt2)';
           if(isGreen) col=n&&n<0?'var(--red)':'var(--green)';

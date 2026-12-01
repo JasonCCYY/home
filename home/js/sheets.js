@@ -54,9 +54,9 @@ const SHEETS = {
   },
   // ── Migration: clear old caches with wrong ranges ──
   _migrate() {
-    const VER = 'v6';
+    const VER = 'v7';
     if (localStorage.getItem('home__ver') !== VER) {
-      ['monthInc','monthExp','year','data'].forEach(k => this.clearCache(k));
+      ['monthInc','monthExp','balance','year','lineChart','data'].forEach(k => this.clearCache(k));
       localStorage.setItem('home__ver', VER);
     }
   },
@@ -220,7 +220,7 @@ const SHEETS = {
 
   async loadMonthInc() {
     const load = async () => {
-      const rows = await this.read(this.IN_ID, this.IN.monthInc, 'A1:I50');
+      const rows = await this.read(this.IN_ID, this.IN.monthInc, 'A1:I');
       return rows;
     };
     return this.cached('monthInc', load);
@@ -228,7 +228,7 @@ const SHEETS = {
 
   async loadMonthExp() {
     const load = async () => {
-      const rows = await this.read(this.IN_ID, this.IN.monthExp, 'A1:P50');
+      const rows = await this.read(this.IN_ID, this.IN.monthExp, 'A1:P');
       return rows;
     };
     return this.cached('monthExp', load);
@@ -236,9 +236,9 @@ const SHEETS = {
 
   async loadBalance() {
     const load = async () => {
-      const rows = await this.read(this.IN_ID, this.IN.balance, 'A2:D50');
-      return rows.filter(r=>r[0]&&r[1]).map(r=>({
-        month: r[0]||'', inc: r[1]||'', exp: r[2]||'', bal: r[3]||''
+      const rows = await this.read(this.IN_ID, this.IN.balance, 'A2:D');
+      return rows.filter(r=>/^\d{4}\/\d{2}$/.test(String(r[0]))&&r[1]!==''&&r[1]!=null).map(r=>({
+        month: r[0], inc: r[1], exp: r[2]??'', bal: r[3]??''
       }));
     };
     return this.cached('balance', load);
@@ -246,7 +246,7 @@ const SHEETS = {
 
   async loadYear() {
     const load = async () => {
-      const rows = await this.read(this.IN_ID, this.IN.year, 'A1:C');
+      const rows = await this.read(this.IN_ID, this.IN.year, '1:32');
       return rows;
     };
     return this.cached('year', load);
@@ -265,7 +265,7 @@ const SHEETS = {
 
   async loadLineChart() {
     const load = async () => {
-      const rows = await this.read(this.IN_ID, this.IN.lineChart, 'A1:C30');
+      const rows = await this.read(this.IN_ID, this.IN.lineChart, 'A1:C');
       return rows;
     };
     return this.cached('lineChart', load);
