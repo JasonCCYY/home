@@ -3,12 +3,12 @@ const APP = {
   tab: 'detail',
   subCar: 'oil',
   subDetail: 'monthNav',
-  subAna: 'expAna',
+  subAna: 'stockAna',
   subOv: 'estInc',
   _detailMonthOffset: 0,
   CAR_SUBS:    ['oil','oilStat','expense','yearStat'],
   DETAIL_SUBS: ['monthNav','homeExp','familyExp'],
-  ANA_SUBS:    ['expAna','stockAna','water','elec'],
+  ANA_SUBS:    ['stockAna','expAna','water','elec'],
   OV_SUBS:     ['estInc','monthExp','balance','annualSum','lineChart'],
   CAR_PAGES:    { oil:'sp-oil', oilStat:'sp-oilStat', expense:'sp-expense', yearStat:'sp-yearStat' },
   DETAIL_PAGES: { monthNav:'sp-monthNav', homeExp:'sp-homeExp', familyExp:'sp-familyExp' },
@@ -314,7 +314,7 @@ const APP = {
     if(forceDefault){
       if(tab==='car')      this.subCar='oil';
       if(tab==='detail')   { this.subDetail='monthNav'; this._detailMonthOffset=0; this._updateNavHeader(); }
-      if(tab==='ana')      this.subAna='expAna';
+      if(tab==='ana')      this.subAna='stockAna';
       if(tab==='overview') this.subOv='estInc';
     }
     document.querySelectorAll('.tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab===tab));
