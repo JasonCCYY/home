@@ -2134,8 +2134,7 @@ const APP = {
     const wrap=document.getElementById('data-counted-wrap');
     const io=this._dataIOSelected;
     const item=this._dataItemSelected;
-    // Show only for Exp. AND item is NOT 信用卡
-    if(io==='Exp.' && item !== '信用卡'){
+    if(io==='Exp.' && item!=='信用卡' && item!=='股票交易'){
       wrap.style.display='block';
       if(!this._dataCounted) this._dataCounted='TRUE';
       document.querySelectorAll('.data-counted-chip').forEach(c=>{
@@ -2143,7 +2142,6 @@ const APP = {
       });
     }else{
       wrap.style.display='none';
-      // 信用卡 defaults to TRUE
       this._dataCounted = 'TRUE';
     }
   },
