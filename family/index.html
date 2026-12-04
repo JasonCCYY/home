@@ -383,6 +383,7 @@ function showApp() {
 }
 
 function logout() {
+  localStorage.removeItem(CACHE);
   sessionStorage.removeItem('fam_tok');
   sessionStorage.removeItem('fam_exp');
   window.location.href = '/';
@@ -390,6 +391,9 @@ function logout() {
 
 // ── token 過期處理 ──
 function handleTokenExpired() {
+  localStorage.removeItem(CACHE);
+  sessionStorage.removeItem('fam_tok');
+  sessionStorage.removeItem('fam_exp');
   toast('⚠️ 登入已過期，請重新從 Home App 進入');
   setTimeout(() => { window.location.href = '/'; }, 2000);
 }
@@ -500,6 +504,15 @@ function render() {
   });
 }
 
+function escapeText(value) {
+  return String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[char]);
+}
+
+document.addEventListener('click', event => {
+  const card = event.target.closest('[data-record-id]');
+  if (card) view(card.dataset.recordId);
+});
+
 function cHTML(e, up) {
   const inf = getInfo(e.date);
   const isAnn = e.type === 'anniversary', isBd = e.type === 'birthday_solar';
@@ -519,13 +532,13 @@ function cHTML(e, up) {
     sub = `<div class="cdt" style="margin-top:4px">${dispRoc(e.date)} · 第 ${inf.age} 週年</div>`;
   } else {
     const bt = e.bloodType ? ' · ' + e.bloodType + '型' : '';
-    sub = `<div class="cdt" style="margin-top:4px">${dispRoc(e.date)} · ${inf.age} 歲${bt}</div><div class="cdt">${lu}${zo ? ' · ' + zo : ''}</div>`;
+    sub = `<div class="cdt" style="margin-top:4px">${dispRoc(e.date)} · ${inf.age} 歲${escapeText(bt)}</div><div class="cdt">${escapeText(lu)}${zo ? ' · ' + escapeText(zo) : ''}</div>`;
   }
-  return `<div class="card" onclick="view('${e.id}')">
+  return `<div class="card" data-record-id="${escapeText(e.id)}">
     <div class="crow">
-      <div class="${avcls}">${avt}</div>
+      <div class="${avcls}">${escapeText(avt)}</div>
       <div class="ci">
-        <div class="ctop"><span class="cname">${e.name}</span>${up ? `<span class="chip${isT ? ' soon' : ''}">${isT ? cd : '剩 ' + cd}</span>` : ''}</div>
+        <div class="ctop"><span class="cname">${escapeText(e.name)}</span>${up ? `<span class="chip${isT ? ' soon' : ''}">${isT ? cd : '剩 ' + cd}</span>` : ''}</div>
         ${sub}
       </div>
     </div>
@@ -534,7 +547,7 @@ function cHTML(e, up) {
 
 function renderSrch(q) {
   const res = data.filter(e => e.name.includes(q) || (e.lunar || '').includes(q) || (e.remark || '').includes(q) || (e.shengXiao || '').includes(q) || (e.starSign || '').includes(q) || dispRoc(e.date).includes(q));
-  document.getElementById('l-search').innerHTML = res.length ? res.map(e => cHTML(e, false)).join('') : `<div class="empty">找不到「${q}」</div>`;
+  document.getElementById('l-search').innerHTML = res.length ? res.map(e => cHTML(e, false)).join('') : `<div class="empty">找不到「${escapeText(q)}」</div>`;
 }
 
 // ══════════════════════════════════════════

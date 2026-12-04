@@ -143,7 +143,10 @@ const AUTH = {
     clearTimeout(this._refreshTimer);
     await fetch('/api/refresh', { method: 'DELETE' }).catch(() => {});
     this.accessToken = null;
-    localStorage.removeItem('home_tok');
+    SHEETS.clearAllCache();
+    localStorage.removeItem('fam_v4');
+    sessionStorage.removeItem('fam_tok');
+    sessionStorage.removeItem('fam_exp');
     location.reload();
   },
 

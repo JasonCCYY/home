@@ -1,4 +1,4 @@
-const VER = 'fam-v4';
+const VER = 'fam-v5';
 const STATIC = [
   '/family/',
   '/family/index.html',
@@ -13,7 +13,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil(
     caches.keys()
-      .then(keys => Promise.all(keys.filter(k => k !== VER).map(k => caches.delete(k))))
+      .then(keys => Promise.all(keys.filter(k => k.startsWith('fam-v') && k !== VER).map(k => caches.delete(k))))
       .then(() => self.clients.claim())
   );
 });

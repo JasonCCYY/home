@@ -283,9 +283,14 @@ const SHEETS = {
   // Writers
   // ════════════════════════════════════════
 
+  // USER_ENTERED still parses dates and numbers. A leading apostrophe makes a text field literal.
+  _literalText(value) {
+    return value==null||value===''?'':"'" + String(value);
+  },
+
   // 新增收支記錄
   async addData(d) {
-    const row = [this._dateFml(d.date), d.amount, d.io, d.item, d.note||'', d.counted!=='FALSE'];
+    const row = [this._dateFml(d.date), d.amount, d.io, this._literalText(d.item), this._literalText(d.note), d.counted!=='FALSE'];
     const r = await this.append(this.IN_ID, this.IN.data, [row]);
     this.clearCache('data');
     return r;
@@ -293,7 +298,7 @@ const SHEETS = {
 
   // 更新收支記錄
   async updateData(row, d) {
-    await this.put(this.IN_ID, `${this.IN.data}!A${row}:F${row}`, [[this._dateFml(d.date), d.amount, d.io, d.item, d.note||'', d.counted!=='FALSE']]);
+    await this.put(this.IN_ID, `${this.IN.data}!A${row}:F${row}`, [[this._dateFml(d.date), d.amount, d.io, this._literalText(d.item), this._literalText(d.note), d.counted!=='FALSE']]);
     this.clearCache('data');
   },
 
@@ -316,7 +321,7 @@ const SHEETS = {
 
   // 新增開支
   async addGasExpense(d) {
-    const row = [this._dateFml(d.date), d.cat, d.item, d.amount, d.note||'', d.mileage||''];
+    const row = [this._dateFml(d.date), this._literalText(d.cat), this._literalText(d.item), d.amount, this._literalText(d.note), d.mileage||''];
     const r = await this.append(this.GAS_ID, this.GAS.expense, [row]);
     this.clearCache('gasExp');
     return r;
@@ -339,7 +344,7 @@ const SHEETS = {
   },
 
   async updateGasExpRow(row, r) {
-    const vals = [[this._dateFml(r.date), r.cat, r.item, r.amount, r.note||'', r.mileage||'']];
+    const vals = [[this._dateFml(r.date), this._literalText(r.cat), this._literalText(r.item), r.amount, this._literalText(r.note), r.mileage||'']];
     await this.put(this.GAS_ID, `${this.GAS.expense}!A${row}:F${row}`, vals);
     this.clearCache('gasExp');
   },

@@ -645,7 +645,7 @@ const APP = {
             <td class="td-num">${r.efficiency&&r.efficiency!=='-'?r.efficiency:'-'}</td>
             <td class="td-num">${r.costPerKm&&r.costPerKm!=='-'?'$'+r.costPerKm:'-'}</td>
             <td class="td-num">${r.discPerL&&r.discPerL!=='-'?r.discPerL:'-'}</td>
-            <td class="td-str">${r.plan||'-'}</td>
+            <td class="td-str">${this._escapeHtml(r.plan||'-')}</td>
           </tr>`;
         });
       });
@@ -740,11 +740,11 @@ const APP = {
         const items=cats[cat];
         if(!items||!items.length) return;
         const total=items.reduce((s,r)=>s+this.num(String(r.amount).replace(/[\$,\s]/g,'')),0);
-        html+=`<div class="section-hdr">${cat}<span style="font-family:monospace;color:var(--txt2)">$${total.toLocaleString()}</span></div>`;
+        html+=`<div class="section-hdr">${this._escapeHtml(cat)}<span style="font-family:monospace;color:var(--txt2)">$${total.toLocaleString()}</span></div>`;
         items.forEach(r=>{
           const idx=this._storeRow(r);
           html+=`<div class="list-row" data-key="${idx}" data-action="expDetail">
-            <div class="row-main"><div class="row-title">${r.item}</div><div class="row-sub">${r.note||''}${r.mileage?' · '+r.mileage+' km':''}</div></div>
+            <div class="row-main"><div class="row-title">${this._escapeHtml(r.item)}</div><div class="row-sub">${this._escapeHtml(r.note)}${r.mileage?' · '+r.mileage+' km':''}</div></div>
             <div class="row-right"><div class="row-amount neutral">$${this.fmt(r.amount)}</div><div class="row-date">${r.date}</div></div>
             <div class="row-arrow">›</div>
           </div>`;
@@ -876,7 +876,7 @@ const APP = {
             const d=String(r.date).split('/');
             const dm=d.length>=3?`${d[1].padStart(2,'0')}/${d[2].padStart(2,'0')}`:r.date;
             html+=`<div class="list-row" data-key="${idx}" data-action="dataDetail">
-              <div class="row-main"><div class="row-title">${r.note||'（無備註）'}</div></div>
+              <div class="row-main"><div class="row-title">${this._escapeHtml(r.note||'（無備註）')}</div></div>
               <div class="row-right"><div class="row-amount exp">$${this.fmt(r.amount)}</div><div class="row-date">${dm}</div></div>
               <div class="row-arrow">›</div>
             </div>`;
@@ -910,7 +910,7 @@ const APP = {
         html+=`<div class="section-hdr">${yr}<span class="section-badge badge-exp">$${yrTotal.toLocaleString()}</span></div>`;
         // Group by note within year
         const groupKey=n=>(n.split('(')[0].split('（')[0]).trim()||n;
-        const byNote={};
+        const byNote=Object.create(null);
         yrRecs.forEach(r=>{const n=r.note||'（無備註）';const k=groupKey(n);(byNote[k]=byNote[k]||[]).push(r);});
         // Sort note groups by latest date desc
         const notes=Object.keys(byNote).sort((a,b)=>dateVal(byNote[b][0].date)-dateVal(byNote[a][0].date));
@@ -924,7 +924,7 @@ const APP = {
             const dm=d.length>=3?`${d[1].padStart(2,'0')}/${d[2].padStart(2,'0')}`:r.date;
             const fullNote=r.note||'（無備註）';
             html+=`<div class="list-row" data-key="${idx}" data-action="dataDetail">
-              <div class="row-main"><div class="row-title">${fullNote}</div></div>
+              <div class="row-main"><div class="row-title">${this._escapeHtml(fullNote)}</div></div>
               <div class="row-right"><div class="row-amount exp">$${this.fmt(r.amount)}</div><div class="row-date">${dm}</div></div>
               <div class="row-arrow">›</div>
             </div>`;
@@ -962,7 +962,7 @@ const APP = {
         const d=String(r.date).split('/');
         const dm=d.length>=3?`${d[1].padStart(2,'0')}/${d[2].padStart(2,'0')}`:r.date;
         html+=`<div class="list-row" data-key="${idx}" data-action="dataDetail">
-          <div class="row-main"><div class="row-title">${r.item}${annualBadge(r)}</div>${r.note?`<div class="row-sub">${r.note}</div>`:''}</div>
+          <div class="row-main"><div class="row-title">${this._escapeHtml(r.item)}${annualBadge(r)}</div>${r.note?`<div class="row-sub">${this._escapeHtml(r.note)}</div>`:''}</div>
           <div class="row-right"><div class="row-amount inc">$${this.fmt(r.amount)}</div><div class="row-date">${dm}</div></div>
           <div class="row-arrow">›</div>
         </div>`;
@@ -976,7 +976,7 @@ const APP = {
         const dm=d.length>=3?`${d[1].padStart(2,'0')}/${d[2].padStart(2,'0')}`:r.date;
         const creditBadge=r.counted==='FALSE'?`<span class="badge-credit">已刷卡</span>`:'';
         html+=`<div class="list-row" data-key="${idx}" data-action="dataDetail">
-          <div class="row-main"><div class="row-title">${r.note?`${r.item} · ${r.note}`:r.item}${creditBadge}${annualBadge(r)}</div></div>
+          <div class="row-main"><div class="row-title">${this._escapeHtml(r.note?`${r.item} · ${r.note}`:r.item)}${creditBadge}${annualBadge(r)}</div></div>
           <div class="row-right"><div class="row-amount exp">$${this.fmt(r.amount)}</div><div class="row-date">${dm}</div></div>
           <div class="row-arrow">›</div>
         </div>`;
@@ -1777,7 +1777,7 @@ const APP = {
         const idx=this._storeRow(r);
         html+=`<div class="list-row" data-key="${idx}" data-action="oilDetail">
           <div class="row-main">
-            <div class="row-title">加油 · ${r.plan||''}</div>
+            <div class="row-title">加油 · ${this._escapeHtml(r.plan)}</div>
             <div class="row-sub">${r.date} · ${r.liters||'-'}L · ${r.km||'-'}km</div>
           </div>
           <div class="row-right">
@@ -1940,7 +1940,7 @@ const APP = {
     const r=this._getRow(idx);
     if(!r) return;
     document.getElementById('oil-detail-content').innerHTML=[
-      ['日期',r.date],['方案',r.plan||'-'],
+      ['日期',r.date],['方案',this._escapeHtml(r.plan||'-')],
       ['當日油錢',this.fmtM(r.daily)],['自助折扣',this.fmtM(r.selfDisc)],
       ['刷卡折扣',this.fmtM(r.cardDisc)],['總折扣',this.fmtM(r.totalDisc)],
       ['實際油錢',`<span style="color:#dc2626;font-weight:700">${this.fmtM(r.actual)}</span>`],
@@ -2031,9 +2031,9 @@ const APP = {
     const r=this._getRow(idx);
     if(!r) return;
     document.getElementById('exp-detail-content').innerHTML=[
-      ['日期',r.date],['類別',r.cat],['項目',r.item],
+      ['日期',r.date],['類別',this._escapeHtml(r.cat)],['項目',this._escapeHtml(r.item)],
       ['金額',`<span style="color:#dc2626;font-weight:700;font-size:1.2rem">${this.fmtM(r.amount)}</span>`],
-      ['備註',r.note||'-'],['里程',r.mileage?r.mileage+' km':'-'],
+      ['備註',this._escapeHtml(r.note||'-')],['里程',r.mileage?r.mileage+' km':'-'],
     ].map(([k,v])=>`<div class="detail-field"><span class="detail-key">${k}</span><span class="detail-val">${v}</span></div>`).join('');
     document.getElementById('exp-detail-edit-btn').onclick=()=>{this._detailFromSearch=false;this.closeModal('modal-exp-detail');this._openExpenseModal(r);};
     document.getElementById('exp-detail-del-btn').onclick=()=>{this._detailFromSearch=false;this._deleteGasExp(r);};
@@ -2088,9 +2088,16 @@ const APP = {
       if(c.dataset.io===io) c.classList.add(io==='Inc.'?'on-inc':'on-exp');
     });
     const items=[...new Set(this._dataOpts.filter(o=>o.io===io).map(o=>o.item))];
-    document.getElementById('data-item-chips').innerHTML=items.map(item=>
-      `<button class="chip${item===this._dataItemSelected?' on':''}" onclick="APP.selectDataItem('${item}')">${item}</button>`
-    ).join('');
+    const chips=document.getElementById('data-item-chips');
+    chips.replaceChildren();
+    for(const item of items){
+      const button=document.createElement('button');
+      button.type='button';
+      button.className=item===this._dataItemSelected?'chip on':'chip';
+      button.textContent=item;
+      button.addEventListener('click',()=>this.selectDataItem(item));
+      chips.appendChild(button);
+    }
     this._renderNoteChips();
   },
 
